@@ -131,9 +131,7 @@ def climb_constraint_v0(
         k = 1.0 / (np.pi * AR * epsilon)
 
         climbrate_mps_vert = climbrate_mps
-        tw = climbrate_mps_vert / climbspeed_mps_tas_calc + \
-             q_pa * CDmin / (weight_n/S_sqm) + \
-             k * (weight_n/S_sqm) / q_pa
+        tw = climbrate_mps_vert / climbspeed_mps_tas_calc + q_pa * CDmin / (weight_n/S_sqm) + k * (weight_n/S_sqm) / q_pa
 
         pw = tw * weight_n
 
@@ -180,13 +178,11 @@ def takeoff_constraint_v0(S_sqm: float,
 
         T_isa_rwy = T0 + LR * rwyelevation_m
         rho_isa_rwy = (I1 + J1 * rwyelevation_m)**L1
-        rho_actual_rwy = rho_isa_rwy * (1.0 + temp_offset / T_isa_rwy)**(-1.0)
+        rho_actual_rwy = rho_isa_rwy / (1.0 + temp_offset / T_isa_rwy)
 
-        tw = (1.21 * (weight_n / S_sqm)) / (g * rho_actual_rwy * CLmax * groundrun_m) + \
-             (0.605 * (CDTO - mu_R * CLTO)) / CLmax + \
-             mu_R
+        #tw = (1.21 * (weight_n / S_sqm)) / (g * rho_actual_rwy * CLmax * groundrun_m) + (0.605 * (CDTO - mu_R * CLTO)) / CLmax +  mu_R
+        tw = (1.21 * (weight_n / S_sqm)) * (1.0 + temp_offset / T_isa_rwy) / (g *  rho_isa_rwy * CLmax * groundrun_m) + (0.605 * (CDTO - mu_R * CLTO)) / CLmax +  mu_R
         pw = tw * weight_n
-        print('pw_takeoff', pw )
 
     except ValueError as e:
         print(f"Input or Calculation Error in takeoff_constraint_v0 for S={S_sqm:.2f}: {e}")
@@ -230,28 +226,22 @@ def turn_constraint_v0(
         q_pa = 0.5 * rho_cruise_kgpm3 * cruisespeed_mps**2
 
         # Oswald efficiency factor calculation - simplified as AR is float
-        # AR_pow = AR**0.68
-        # epsilon = 1.78 * (1.0 - 0.045 * AR_pow) - 0.64
-        # k = 1.0 / (np.pi * AAR**0.68R * epsilon)
         k = 1.0 / (np.pi * AR * 1.78 * (1.0 - 0.045 * AR**0.68) - 0.64)
 
-
         if isinstance(q_pa, UN):
-            q_pa_space = np.linspace(q_pa.bounds._left, q_pa.bounds._right, 100) 
+            q_pa_space = np.linspace(q_pa._construct.range.left,q_pa._construct.range.right, 100) 
             all_calculated_bounds = []
             for value in q_pa_space:
-                tw_int = value * CDmin * (weight_n / S_sqm)**(-1.0) + \
-                    k * n**2.0 * (weight_n / S_sqm) * value**(-1.0)
-                all_calculated_bounds.append(tw_int.bounds._left)
-                all_calculated_bounds.append(tw_int.bounds._right)
+                tw_int = value * CDmin / (weight_n / S_sqm) +   k * n**2 * (weight_n / S_sqm) / value
+                # Collect bounds for the interval
+                all_calculated_bounds.append(tw_int.bounds.left)
+                all_calculated_bounds.append(tw_int.bounds.right)
             tw = UN(essence='interval', bounds=[np.min(all_calculated_bounds), np.max(all_calculated_bounds)])
         else:
-            tw = q_pa * CDmin * (weight_n / S_sqm)**(-1.0) + \
-                k * n**2.0 * (weight_n / S_sqm) * q_pa**(-1.0)
+            tw = q_pa * CDmin / (weight_n / S_sqm) + k * n**2 * (weight_n / S_sqm) / q_pa
    
         # tw = q_pa * CDmin * (weight_n / S_sqm)**(-1.0) + \
         #          k * n**2.0 * (weight_n / S_sqm) * q_pa**(-1.0)
-        print("tw_cruise", tw)
         pw = tw * weight_n
 
     except Exception as e:
@@ -290,7 +280,7 @@ def cruise_constraint_v0(
         rho_isa_cruise = (I1 + J1 * cruise_alt_m)**L1
         rho_cruise_kgpm3 = rho_isa_cruise / (1.0 + temp_offset / T_isa_cruise)
 
-        q_pa = 0.5 * rho_cruise_kgpm3 * cruisespeed_mps**2.0
+        q_pa = 0.5 * rho_cruise_kgpm3 * cruisespeed_mps**2
 
         # Oswald efficiency factor calculation - simplified as AR is float
         AR_pow = AR**0.68
@@ -301,20 +291,19 @@ def cruise_constraint_v0(
         #      k * (weight_n / S_sqm) * q_pa**(-1.0) # n=1 for cruise, so n^2 is omitted
 
         if isinstance(q_pa, UN):
-            q_pa_space = np.linspace(q_pa.bounds._left, q_pa.bounds._right, 100) 
+            q_pa_space = np.linspace(q_pa._construct.range.left, q_pa._construct.range.right, 100) 
             all_calculated_bounds = []
             for value in q_pa_space:
-                tw_int = value * CDmin * (weight_n / S_sqm)**(-1.0) + \
-                    k * (weight_n / S_sqm) * value**(-1.0)
-                all_calculated_bounds.append(tw_int.bounds._left)
-                all_calculated_bounds.append(tw_int.bounds._right)
+                tw_int = value * CDmin / (weight_n / S_sqm) + k * (weight_n / S_sqm) / value
+               
+                all_calculated_bounds.append(tw_int.bounds.left)
+                all_calculated_bounds.append(tw_int.bounds.right)
             tw = UN(essence='interval', bounds=[np.min(all_calculated_bounds), np.max(all_calculated_bounds)])
         else:
-            tw = q_pa * CDmin * (weight_n / S_sqm)**(-1.0) + \
-                k * (weight_n / S_sqm) * q_pa**(-1.0)
+            tw = q_pa * CDmin / (weight_n / S_sqm) + k * (weight_n / S_sqm) / q_pa
 
         
-        pw = q_pa*(CDmin*S_sqm) + k * q_pa**(-1.0) * (weight_n**2.0/S_sqm)
+        pw = q_pa*(CDmin*S_sqm) + k / q_pa * (weight_n**2/S_sqm)
 
     except Exception as e:
         print(f"Calculation failed in cruise_constraint_v0 for S={S_sqm:.2f} m^2: {e}")
@@ -350,22 +339,34 @@ def service_constraint_v0(
 
         T_isa_alt = T0 + LR * servalt_m
         rho_isa_alt = (I1 + J1 * servalt_m)**L1
-        rho_actual_alt = rho_isa_alt * (1.0 + temp_offset / T_isa_alt)**(-1.0)
-        servspeed_mps_eas = (43.591 + 2.2452 * (weight_n / S_sqm) * 0.0208854) * 0.514444 # m/s EAS
-        servspeed_mps_tas = servspeed_mps_eas * (rho_sl_kgpm3)**0.5 * (rho_actual_alt)**(-0.5) # m/s TAS
+        rho_actual_alt = rho_isa_alt / (1.0 + temp_offset / T_isa_alt)
 
-        q_pa_eas = 0.5 * rho_sl_kgpm3 * (servspeed_mps_eas)**2.0
+        servspeed_mps_eas = (43.591 + 2.2452 * (weight_n / S_sqm) * 0.0208854) * 0.514444 # m/s EAS
+        print('np.sqrt(rho_sl_kgpm3)',np.sqrt(rho_actual_alt) )
+        if isinstance(rho_actual_alt, UN):
+            print('UN(rho_sl_kgpm3)',(rho_actual_alt) )
+            # If rho_actual_alt is an UncertainNumber, use its .sqrt() method
+            servspeed_mps_tas = servspeed_mps_eas * np.sqrt(rho_sl_kgpm3) / rho_actual_alt.sqrt()
+        else:
+            print('np.sqrt(rho_sl_kgpm3)',(rho_actual_alt) )
+            servspeed_mps_tas = servspeed_mps_eas * np.sqrt(rho_sl_kgpm3) / np.sqrt(rho_actual_alt)
+            print(' servspeed_mps_tast',servspeed_mps_tas)
+
+        print(' servspeed_mps_tast',servspeed_mps_tas)
+
+        q_pa_eas = 0.5 * rho_sl_kgpm3 * (servspeed_mps_eas)**2
 
         # Oswald efficiency factor calculation - simplified as AR is float
         AR_pow = AR**0.68
         epsilon = 1.78 * (1.0 - 0.045 * AR_pow) - 0.64
         k = 1.0 / (np.pi * AR * epsilon)
 
+        print('q_service', q_pa_eas)
+
         servrate_mps_vert = 0.508 # 100 fpm in m/s
-        tw = servrate_mps_vert * servspeed_mps_tas**(-1.0) + \
-             q_pa_eas * CDmin * (weight_n / S_sqm)**(-1.0) + \
-             k * (weight_n / S_sqm) * q_pa_eas**(-1.0)
+        tw = servrate_mps_vert / servspeed_mps_tas + q_pa_eas * CDmin / (weight_n / S_sqm) + k * (weight_n / S_sqm) / q_pa_eas
         pw = tw * weight_n
+        print('tw_service', tw)
 
         #print('pw', pw)
 
@@ -384,9 +385,9 @@ def extract_plot_data(un_object):
         min_b, max_b = np.nan, np.nan
         if hasattr(un_object, 'bounds'):
             if un_object.bounds is not None:
-                if hasattr(un_object.bounds, '_left') and hasattr(un_object.bounds, '_right'):
-                    min_b = un_object.bounds._left
-                    max_b = un_object.bounds._right
+                if hasattr(un_object.bounds, 'left') and hasattr(un_object.bounds, 'right'):
+                    min_b = un_object.bounds.left
+                    max_b = un_object.bounds.right
                 elif isinstance(un_object.bounds, (list, tuple)) and len(un_object.bounds) == 2:
                     min_b = un_object.bounds[0]
                     max_b = un_object.bounds[1]
@@ -422,8 +423,9 @@ for S_current in S_values_sqm:
     csv_data['Climb_TW_BestEstimate'].append(climb_constraint_v0(S_sqm=S_current, **inputs_climb_be)[0])
     csv_data['Takeoff_TW_BestEstimate'].append(takeoff_constraint_v0(S_sqm=S_current, **inputs_takeoff_be)[0])
     csv_data['Turn_TW_BestEstimate'].append(turn_constraint_v0(S_sqm=S_current, **inputs_turn_be)[0])
-    csv_data['Cruise_TW_BestEstimate'].append(cruise_constraint_v0(S_sqm=S_current, **inputs_cruise_be)[0])
     csv_data['Service_TW_BestEstimate'].append(service_constraint_v0(S_sqm=S_current, **inputs_service_be)[0])
+
+    csv_data['Cruise_TW_BestEstimate'].append(cruise_constraint_v0(S_sqm=S_current, **inputs_cruise_be)[0])
 
     # Interval Analysis (Uncertain parameters)
     inputs_climb_un, inputs_takeoff_un, inputs_turn_un, inputs_cruise_un, inputs_service_un = get_inputs(param_type="uncertain")
@@ -435,6 +437,7 @@ for S_current in S_values_sqm:
 
     tw_t_un, _ = takeoff_constraint_v0(S_sqm=S_current, **inputs_takeoff_un)
     min_t, max_t = extract_plot_data(tw_t_un)
+    
     csv_data['Takeoff_TW_Interval_Lower'].append(min_t)
     csv_data['Takeoff_TW_Interval_Upper'].append(max_t)
 
@@ -455,14 +458,14 @@ for S_current in S_values_sqm:
 
 print("\nCalculations complete.")
 
-# --- Save to CSV ---
-df = pd.DataFrame(csv_data)
-csv_file_path = 'interval_analysis_results.csv'
-try:
-    df.to_csv(csv_file_path, index=False, float_format='%.6f') # Format floats for better readability
-    print(f"Results saved to {csv_file_path}")
-except Exception as e:
-    print(f"Error saving CSV file: {e}")
+# # --- Save to CSV ---
+# df = pd.DataFrame(csv_data)
+# csv_file_path = 'interval_analysis_results.csv'
+# try:
+#     df.to_csv(csv_file_path, index=False, float_format='%.6f') # Format floats for better readability
+#     print(f"Results saved to {csv_file_path}")
+# except Exception as e:
+#     print(f"Error saving CSV file: {e}")
 
 # --- Optional: Basic Plotting
 
@@ -487,7 +490,7 @@ plt.fill_between(wing_loading_values, csv_data['Cruise_TW_Interval_Lower'], csv_
 
 # Service
 plt.plot(wing_loading_values, csv_data['Service_TW_BestEstimate'], color='orange', linestyle='-', linewidth=2, label='Service Ceiling T/W (Best Estimate)')
-plt.fill_between(wing_loading_values,csv_data['Service_TW_Interval_Lower'], csv_data['Service_TW_Interval_Upper'], color='orange', alpha=0.2, label='Service Ceiling T/W Uncertainty')
+#plt.fill_between(wing_loading_values,csv_data['Service_TW_Interval_Lower'], csv_data['Service_TW_Interval_Upper'], color='orange', alpha=0.2, label='Service Ceiling T/W Uncertainty')
 
 
 plt.xlabel("Wing Loading (W/S) [N/m$^2$]")
