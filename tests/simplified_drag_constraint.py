@@ -2,6 +2,7 @@ import numpy as np
 import math # Kept for compatibility if any other math functions are essential and not covered by np
 import matplotlib.pyplot as plt
 from pyuncertainnumber import UncertainNumber as UN
+from pyuncertainnumber.pba.pbox_abc import sqrt as pba_sqrt
 import pandas as pd # Added for CSV output
 
 # --- Define Parameters ---
@@ -342,17 +343,15 @@ def service_constraint_v0(
         rho_actual_alt = rho_isa_alt / (1.0 + temp_offset / T_isa_alt)
 
         servspeed_mps_eas = (43.591 + 2.2452 * (weight_n / S_sqm) * 0.0208854) * 0.514444 # m/s EAS
-        print('np.sqrt(rho_sl_kgpm3)',np.sqrt(rho_actual_alt) )
         if isinstance(rho_actual_alt, UN):
-            print('UN(rho_sl_kgpm3)',(rho_actual_alt) )
+            print('test,', rho_actual_alt)
+            print('test,',1/ rho_actual_alt.sqrt())
             # If rho_actual_alt is an UncertainNumber, use its .sqrt() method
-            servspeed_mps_tas = servspeed_mps_eas * np.sqrt(rho_sl_kgpm3) / rho_actual_alt.sqrt()
+            servspeed_mps_tas = servspeed_mps_eas * np.sqrt(rho_sl_kgpm3) / rho_actual_alt.pba_sqrt()
+            print('servspeed_mps_tas', servspeed_mps_tas)
         else:
-            print('np.sqrt(rho_sl_kgpm3)',(rho_actual_alt) )
             servspeed_mps_tas = servspeed_mps_eas * np.sqrt(rho_sl_kgpm3) / np.sqrt(rho_actual_alt)
-            print(' servspeed_mps_tast',servspeed_mps_tas)
-
-        print(' servspeed_mps_tast',servspeed_mps_tas)
+            print('servspeed_mps_tas', servspeed_mps_tas)
 
         q_pa_eas = 0.5 * rho_sl_kgpm3 * (servspeed_mps_eas)**2
 
@@ -361,7 +360,7 @@ def service_constraint_v0(
         epsilon = 1.78 * (1.0 - 0.045 * AR_pow) - 0.64
         k = 1.0 / (np.pi * AR * epsilon)
 
-        print('q_service', q_pa_eas)
+        print('servspeed_mps_tas', servspeed_mps_tas)
 
         servrate_mps_vert = 0.508 # 100 fpm in m/s
         tw = servrate_mps_vert / servspeed_mps_tas + q_pa_eas * CDmin / (weight_n / S_sqm) + k * (weight_n / S_sqm) / q_pa_eas
@@ -490,7 +489,7 @@ plt.fill_between(wing_loading_values, csv_data['Cruise_TW_Interval_Lower'], csv_
 
 # Service
 plt.plot(wing_loading_values, csv_data['Service_TW_BestEstimate'], color='orange', linestyle='-', linewidth=2, label='Service Ceiling T/W (Best Estimate)')
-#plt.fill_between(wing_loading_values,csv_data['Service_TW_Interval_Lower'], csv_data['Service_TW_Interval_Upper'], color='orange', alpha=0.2, label='Service Ceiling T/W Uncertainty')
+plt.fill_between(wing_loading_values,csv_data['Service_TW_Interval_Lower'], csv_data['Service_TW_Interval_Upper'], color='orange', alpha=0.2, label='Service Ceiling T/W Uncertainty')
 
 
 plt.xlabel("Wing Loading (W/S) [N/m$^2$]")
