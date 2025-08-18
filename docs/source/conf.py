@@ -11,7 +11,7 @@ import datetime
 # -- Project information -----------------------------------------------------
 
 project = "PyUncertainNumber"
-author = "(Leslie) Yu Chen & Ioanna Ioannou & Scott Ferson"
+author = "(Leslie) Yu Chen"
 copyright = f"{datetime.datetime.now().year}, (Leslie) Yu Chen"
 
 # -- General configuration ---------------------------------------------------
@@ -21,9 +21,9 @@ copyright = f"{datetime.datetime.now().year}, (Leslie) Yu Chen"
 # ones.
 
 extensions = [
-    #   "myst_nb",
+    "myst_nb",
     "sphinx_prompt",
-    "myst_parser",
+    # "myst_parser",
     # 'sphinx.ext.autodoc',
     "autoapi.extension",
     "sphinx.ext.mathjax",
@@ -32,6 +32,7 @@ extensions = [
     "sphinx_copybutton",
 ]
 
+nb_execution_mode = "off"  # or "auto", "force", "cache"
 
 # Napoleon settings
 napoleon_google_docstring = True
@@ -50,7 +51,7 @@ napoleon_type_aliases = None
 napoleon_attr_annotations = True
 
 
-autoapi_dirs = ["../../src"]  # location to parse for API reference
+autoapi_dirs = ["../../src/pyuncertainnumber"]  # location to parse for API reference
 
 # List of patterns, relative to source directory, that match files and
 # directories to ignore when looking for source files.

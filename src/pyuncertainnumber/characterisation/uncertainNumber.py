@@ -30,6 +30,8 @@ if TYPE_CHECKING:
 __all__ = [
     "UncertainNumber",
     "I",
+    "D",
+    "DSS",
     "norm",
     "gaussian",
     "gamma",
@@ -465,6 +467,14 @@ class UncertainNumber:
         except:
             return convert(self.construct).sin()
 
+    def cos(self):
+        from ..pba.operation import convert
+
+        try:
+            return self.construct.cos()
+        except:
+            return convert(self.construct).cos()
+
     # * ---------------------binary operations---------------------#
 
     def bin_ops(self, other, ops):
@@ -512,6 +522,12 @@ class UncertainNumber:
     def __pow__(self, other):
         """power of two uncertain numbers"""
         return self.bin_ops(other, operator.pow)
+
+    def __rpow__(self, other):
+        """power of two uncertain numbers"""
+        from ..pba.operation import convert
+
+        return other ** convert(self.construct)
 
     # * ---------------------w/ dependency ---------------------#
 
@@ -593,6 +609,14 @@ def D(*args, **kwargs) -> UncertainNumber:
     return UncertainNumber.fromDistribution(dist)
 
 
+def DSS(*args, **kwargs) -> UncertainNumber:
+    """a shortcut for the Dempster-Shafer-type UN object"""
+    from ..pba.dss import DempsterShafer
+
+    ds = DempsterShafer(*args, **kwargs)
+    return UncertainNumber.from_ds(ds)
+
+
 # * ---------------------parse inputs for UN only  --------------------- *#
 
 
@@ -615,13 +639,12 @@ class Parameterisation:
         self.essence = essence
 
     def yield_construct(self):
-        # to ouput Distribution or Pbox accordingly
-        if "pbox" in (self.essence, self.parm_specification._true_type):
+        try:
             pbox = match_pbox(
                 self.parm_specification.family, self.parm_specification.parameters
             )
             return pbox
-        else:
+        except Exception as e:
             dist = pbaDistribution(
                 dist_family=self.parm_specification.family,
                 dist_params=self.parm_specification.parameters,
@@ -641,20 +664,21 @@ class ParamSpecification:
             not isinstance(input, list)
             or len(input) != 2
             or not isinstance(input[0], str)
-            or not isinstance(input[1], tuple)
         ):
             raise ValueError("Input must be in the format ['str', (a, b)]")
 
         self.family = input[0]
         self.parameters = input[1]
-        self.un_type_check()
+        # self.un_type_check()
 
     def supported_distribution_check(self):
         """check if the family is implemented"""
         pass
 
     def un_type_check(self):
-        """infer the real type of UN given the specification"""
+        """infer the real type of UN given the specification
+        # NOT in USE. lousy logic
+        """
 
         # distribution case
         if all(isinstance(x, Number) for x in self.parameters):
@@ -688,7 +712,13 @@ def pass_down_units(a, b, ops, t):
 
 
 def is_un(sth):
+    """utility function to decide the essence of the object
 
+    returns:
+        - 0: if sth is a regular number, float or int
+        - 1: if sth is an UncertainNumber object
+        - 2: if sth is a construct in {Interval, Pbox, DempsterShafer, or Distribution}
+    """
     from pyuncertainnumber import Interval, Pbox, DempsterShafer
     from ..pba.distributions import Distribution
 
